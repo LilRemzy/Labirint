@@ -45,3 +45,6 @@ labirint/
 ## Naloga
 
 Projekt je narejen za vajo pri predmetu, kjer je treba z generiranim labirintom realizirati potovanje objekta od začetka do cilja in barvanje poti.
+
+
+Link do online:  https://lilremzy.github.io/Labirint/
