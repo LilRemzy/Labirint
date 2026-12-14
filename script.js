@@ -97,7 +97,7 @@ function prilagodiVelikost() {
   platno.style.width = (sirina * velikost) + "px";
   platno.style.height = (visina * velikost) + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  narisi();
+  if (igralec) narisi();   // ob prvem zagonu igralca še ni
 }
 
 function ponastavi() {
