@@ -13,6 +13,15 @@ Labirint se generira sam, po njem pa lahko potuješ ročno ali pa ga reši raču
 - Nastavljiva hitrost reševanja
 - Števec korakov in dolžine poti
 
+## Zagon
+
+Ni namestitve. Prenesi projekt in odpri `index.html` v brskalniku.
+
+```
+git clone <povezava-do-repozitorija>
+cd labirint
+# odpri index.html v brskalniku
+```
 
 ## Upravljanje
 
@@ -45,6 +54,3 @@ labirint/
 ## Naloga
 
 Projekt je narejen za vajo pri predmetu, kjer je treba z generiranim labirintom realizirati potovanje objekta od začetka do cilja in barvanje poti.
-
-
-Link do online:  https://lilremzy.github.io/Labirint/
