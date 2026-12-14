@@ -29,6 +29,7 @@ var stPreiskano = 0;     // koliko jih trenutno prikažemo
 var koraki = 0;
 var konec = false;
 var animacija = null;
+var igra = null;         // stanje igre (null = navaden labirint)
 
 
 // ---------- gradnja oblik ----------
@@ -307,12 +308,14 @@ function ponastavi() {
 
 // velikost labirinta prilagodimo oknu (da se prilega na telefon, tablico in veliki zaslon)
 function prilagodiVelikost() {
-  var prostorSirina = Math.min(window.innerWidth - 50, 1000);
-  var prostorVisina = window.innerHeight - 240;
-  var prostor = Math.max(150, Math.min(prostorSirina, prostorVisina));
+  // labirint se prilagodi prostoru, ki ostane pod menijem (da stran ni nikoli višja od okna)
+  var pr = document.getElementById("prostor");
+  var prostorSirina = Math.min(pr.clientWidth - 30, 1100);
+  var prostorVisina = pr.clientHeight - 30;
   var bw = okvir.x1 - okvir.x0;
   var bh = okvir.y1 - okvir.y0;
-  S = (prostor - 2 * ROB) / Math.max(bw, bh);
+  S = Math.min((Math.max(100, prostorSirina) - 2 * ROB) / bw,
+               (Math.max(100, prostorVisina) - 2 * ROB) / bh);
 
   var w = Math.ceil(bw * S + 2 * ROB);
   var h = Math.ceil(bh * S + 2 * ROB);
@@ -329,7 +332,7 @@ function prilagodiVelikost() {
 
 // smer je vektor (dx, dy); izberemo soseda, ki je najbolj v tej smeri
 function premik(dx, dy) {
-  if (konec || animacija) return;
+  if (konec || animacija || (igra && igra.pavza)) return;
   var najboljsi = -1;
   var najDot = 0.3;
   var t = cel[igralec];
@@ -356,12 +359,18 @@ function naCelico(i) {
   igralec = i;
   koraki++;
 
-  if (i == cilj) {
+  if (igra) {
+    // pobiranje kovancev
+    if (igra.kovanci[i]) {
+      delete igra.kovanci[i];
+      igra.tocke += 10;
+    }
+    preveriTrk();
+    if (igra && !igra.pavza && igralec == cilj) konecNivoja();
+  } else if (i == cilj) {
     konec = true;
     animacija = null;
-    var okno = document.getElementById("cilj-sporocilo");
-    okno.innerHTML = "Cilj! Koraki: " + koraki;
-    okno.style.display = "block";
+    sporocilo("Cilj! Koraki: " + koraki, 0);
   }
   narisi();
   izpisi();
@@ -402,6 +411,7 @@ function poisciPot(od) {
 }
 
 function resi() {
+  if (igra) return;   // v igri ni pomoči
   if (konec) ponastavi();
   if (animacija) return;
   var r = poisciPot(igralec);
@@ -526,6 +536,32 @@ function narisi() {
     ctx.fillText("C", cel[cilj].cx, cel[cilj].cy + med * 0.04);
   }
 
+  if (igra) {
+    // kovanci
+    ctx.fillStyle = "#f5b800";
+    ctx.strokeStyle = "#a87800";
+    ctx.lineWidth = Math.max(1, S * med / 20) / S;
+    for (var k in igra.kovanci) {
+      ctx.beginPath();
+      ctx.arc(cel[k].cx, cel[k].cy, med * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // sovražniki (vijolični duhci)
+    for (var k = 0; k < igra.sovrazniki.length; k++) {
+      var e = cel[igra.sovrazniki[k]];
+      ctx.fillStyle = "#8e3fc9";
+      ctx.beginPath();
+      ctx.arc(e.cx, e.cy, med * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "white";
+      ctx.beginPath();
+      ctx.arc(e.cx - med * 0.1, e.cy - med * 0.05, med * 0.07, 0, Math.PI * 2);
+      ctx.arc(e.cx + med * 0.1, e.cy - med * 0.05, med * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // igralec (rdeča kroglica z belim robom in odsevom)
   var ix = cel[igralec].cx;
   var iy = cel[igralec].cy;
@@ -547,10 +583,171 @@ function izpisi() {
   var velikostTekst = sirina + " x " + visina;
   if (oblika == "krozna") velikostTekst = visina + " obročev";
   if (oblika == "trikotna") velikostTekst = visina + " vrstic";
+  if (igra) {
+    var sek = igra.pavza ? igra.sekunde : Math.floor((Date.now() - igra.t0) / 1000);
+    document.getElementById("podatki").innerHTML =
+      "Nivo: " + igra.nivo + " | Točke: " + igra.tocke + " | Življenja: " + igra.zivljenja +
+      " | Čas: " + sek + " s | Kovanci: " + (igra.skupajKovancev - Object.keys(igra.kovanci).length) +
+      "/" + igra.skupajKovancev;
+    return;
+  }
   document.getElementById("podatki").innerHTML =
     "Velikost: " + velikostTekst + " (" + cel.length + " celic) | Koraki: " + koraki +
     " | Dolžina poti: " + (pot.length - 1);
 }
+
+
+// ---------- igra ----------
+
+var casSporocila = null;
+
+function sporocilo(besedilo, ms) {
+  var okno = document.getElementById("cilj-sporocilo");
+  okno.innerHTML = besedilo;
+  okno.style.display = "block";
+  clearTimeout(casSporocila);
+  if (ms > 0) casSporocila = setTimeout(function () { okno.style.display = "none"; }, ms);
+}
+
+// razdalje (v korakih) od celice od do vseh ostalih
+function razdalje(od) {
+  var d = new Array(cel.length).fill(-1);
+  var vrsta = [od];
+  d[od] = 0;
+  for (var i = 0; i < vrsta.length; i++) {
+    var c = vrsta[i];
+    for (var j = 0; j < otvor[c].length; j++) {
+      var n = otvor[c][j];
+      if (d[n] == -1) {
+        d[n] = d[c] + 1;
+        vrsta.push(n);
+      }
+    }
+  }
+  return d;
+}
+
+function nakljucno(seznam) {
+  return seznam[Math.floor(Math.random() * seznam.length)];
+}
+
+function postaviSovraznike() {
+  var d = razdalje(zacetek);
+  var najvec = Math.max.apply(null, d);
+  var dalec = [];
+  for (var i = 0; i < cel.length; i++) {
+    if (d[i] >= najvec * 0.4 && i != cilj) dalec.push(i);
+  }
+  igra.sovrazniki = [];
+  var stevilo = Math.min(1 + Math.floor((igra.nivo - 1) / 2), 5);
+  for (var i = 0; i < stevilo; i++) igra.sovrazniki.push(nakljucno(dalec));
+}
+
+function zacniNivo() {
+  // z vsakim nivojem je labirint večji
+  var n = igra.nivo;
+  if (oblika == "krozna") {
+    document.getElementById("visina").value = Math.min(4 + n, 20);
+  } else if (oblika == "trikotna") {
+    document.getElementById("visina").value = Math.min(7 + n, 25);
+  } else {
+    document.getElementById("sirina").value = Math.min(8 + 2 * (n - 1), 30);
+    document.getElementById("visina").value = Math.min(8 + 2 * (n - 1), 30);
+  }
+  novaIgra();
+
+  // kovanci
+  igra.kovanci = {};
+  var stKovancev = Math.max(5, Math.floor(cel.length / 25));
+  while (Object.keys(igra.kovanci).length < stKovancev) {
+    var c = Math.floor(Math.random() * cel.length);
+    if (c != zacetek && c != cilj) igra.kovanci[c] = true;
+  }
+  igra.skupajKovancev = stKovancev;
+
+  postaviSovraznike();
+  igra.pavza = false;
+  igra.t0 = Date.now();
+  igra.zadnjiPremik = Date.now();
+  narisi();
+  izpisi();
+}
+
+function zacniIgro() {
+  igra = {nivo: 1, tocke: 0, zivljenja: 3, kovanci: {}, skupajKovancev: 0,
+          sovrazniki: [], pavza: true, t0: Date.now(), zadnjiPremik: 0, sekunde: 0};
+  zacniNivo();
+}
+
+function premakniSovraznike() {
+  var d = razdalje(igralec);
+  for (var k = 0; k < igra.sovrazniki.length; k++) {
+    var c = igra.sovrazniki[k];
+    var opcije = otvor[c];
+    var izbran = opcije[0];
+    if (Math.random() < 0.25) {
+      izbran = nakljucno(opcije);            // včasih se premaknejo naključno
+    } else {
+      for (var j = 0; j < opcije.length; j++) {
+        if (d[opcije[j]] < d[izbran]) izbran = opcije[j];
+      }
+    }
+    igra.sovrazniki[k] = izbran;
+  }
+}
+
+function preveriTrk() {
+  if (!igra || igra.pavza) return;
+  for (var k = 0; k < igra.sovrazniki.length; k++) {
+    if (igra.sovrazniki[k] == igralec) {
+      izgubiZivljenje();
+      return;
+    }
+  }
+}
+
+function izgubiZivljenje() {
+  igra.zivljenja--;
+  if (igra.zivljenja <= 0) {
+    igra.pavza = true;
+    igra.sekunde = Math.floor((Date.now() - igra.t0) / 1000);
+    konec = true;
+    sporocilo("Konec igre!<br>Točke: " + igra.tocke, 0);
+    return;
+  }
+  igralec = zacetek;
+  pot = [zacetek];
+  postaviSovraznike();
+  sporocilo("Življenje izgubljeno!", 1000);
+}
+
+function konecNivoja() {
+  igra.pavza = true;
+  igra.sekunde = Math.floor((Date.now() - igra.t0) / 1000);
+  var bonus = Math.max(0, 100 - igra.sekunde);
+  igra.tocke += 50 * igra.nivo + bonus;
+  sporocilo("Nivo " + igra.nivo + " končan!<br>Bonus za čas: +" + bonus, 0);
+  var ta = igra;
+  setTimeout(function () {
+    if (igra === ta) {
+      igra.nivo++;
+      zacniNivo();
+    }
+  }, 1800);
+}
+
+// sovražniki se premikajo, dokler traja igra
+setInterval(function () {
+  if (!igra || igra.pavza || konec) return;
+  var interval = Math.max(250, 700 - 50 * igra.nivo);
+  if (Date.now() - igra.zadnjiPremik >= interval) {
+    igra.zadnjiPremik = Date.now();
+    premakniSovraznike();
+    preveriTrk();
+    narisi();
+  }
+  izpisi();
+}, 100);
 
 
 // ---------- gumbi in tipke ----------
@@ -565,10 +762,13 @@ document.addEventListener("keydown", function (e) {
   }
 });
 
-document.getElementById("gumbNov").onclick = novaIgra;
+document.getElementById("gumbNov").onclick = function () { igra = null; novaIgra(); };
 document.getElementById("gumbResi").onclick = resi;
-document.getElementById("gumbPonastavi").onclick = ponastavi;
-document.getElementById("oblika").onchange = novaIgra;
+document.getElementById("gumbPonastavi").onclick = function () {
+  if (igra) zacniIgro(); else ponastavi();   // v igri se začne znova
+};
+document.getElementById("gumbIgra").onclick = zacniIgro;
+document.getElementById("oblika").onchange = function () { igra = null; novaIgra(); };
 
 // poteg s prstom po labirintu (za telefon)
 var dotikX = 0, dotikY = 0;
