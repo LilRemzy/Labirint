@@ -153,6 +153,8 @@ canvas {
 
 #cilj-sporocilo {
   display: none;
+  text-align: center;
+  z-index: 2;
   position: absolute;
   top: 50%;
   left: 50%;
@@ -193,4 +195,107 @@ canvas {
 @media (max-height: 750px) {
   h1 { font-size: 22px; margin-bottom: 6px; }
   .navodilo { display: none; }
+}
+
+/* način igre: skrijemo nastavitve labirinta */
+body.nacin-igra .lab { display: none; }
+body:not(.nacin-igra) .igra-el { display: none; }
+
+#meni #gumbMeni {
+  background: #5a6684;
+  border-bottom-color: #3d4761;
+}
+
+#meni #gumbMeni:hover {
+  background: #7180a3;
+}
+
+/* potres in nevarnost */
+canvas.potres {
+  animation: potres 0.5s;
+}
+
+@keyframes potres {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-5px, 3px); }
+  40% { transform: translate(5px, -3px); }
+  60% { transform: translate(-4px, -2px); }
+  80% { transform: translate(4px, 2px); }
+}
+
+canvas.nevarnost {
+  box-shadow: 0 0 0 4px #e03131, 0 0 22px #e03131;
+}
+
+/* začetni zaslon */
+#zacetek {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #0f1630;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+#zacetek h2 {
+  margin: 0 0 4px 0;
+  font-size: 44px;
+  letter-spacing: 4px;
+  color: #8fb0ff;
+}
+
+#zacetek p {
+  margin: 0 0 24px 0;
+  color: #9aa6d0;
+}
+
+.izbire {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+button.izbira {
+  width: 260px;
+  padding: 22px 20px;
+  background: #1a2449;
+  color: #e6e9f5;
+  border: 2px solid #3a4778;
+  border-radius: 10px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+button.izbira:hover {
+  border-color: #8fb0ff;
+  transform: translateY(-3px);
+}
+
+button.izbira b {
+  display: block;
+  font-size: 26px;
+  margin-bottom: 10px;
+}
+
+button.izbira:last-child b { color: #ffb347; }
+button.izbira:first-child b { color: #8fb0ff; }
+
+button.izbira span {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #aab3d6;
+}
+
+@media (max-height: 560px) {
+  #zacetek h2 { font-size: 28px; }
+  #zacetek p { margin-bottom: 12px; }
+  button.izbira { padding: 12px; }
+  button.izbira span { display: none; }
 }
