@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Labirint</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="images/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,13 +19,14 @@
       <option value="trikotna">Trikotni</option>
       <option value="sestkotna">Šesterokotni</option>
     </select>
-    <span id="oznakaSirina">Širina:</span> <input type="number" id="sirina" min="5" max="80" value="30">
-    <span id="oznakaVisina">Višina:</span> <input type="number" id="visina" min="5" max="80" value="30">
-    <button id="gumbNov">Nov labirint</button>
-    <button id="gumbResi">Reši</button>
-    <button id="gumbIgra">Igra</button>
-    <button id="gumbPonastavi">Ponastavi</button>
-    Hitrost: <input type="range" id="hitrost" min="1" max="100" value="40">
+    <span id="oznakaSirina" class="lab">Širina:</span> <input type="number" id="sirina" class="lab" min="5" max="80" value="30">
+    <span id="oznakaVisina" class="lab">Višina:</span> <input type="number" id="visina" class="lab" min="5" max="80" value="30">
+    <button id="gumbNov" class="lab">Nov labirint</button>
+    <button id="gumbResi" class="lab">Reši</button>
+    <button id="gumbPonastavi" class="lab">Ponastavi</button>
+    <button id="gumbIgra" class="igra-el">Nova igra</button>
+    <span class="lab">Hitrost: <input type="range" id="hitrost" min="1" max="100" value="40"></span>
+    <button id="gumbMeni">Meni</button>
   </div>
 
   <div id="prostor">
@@ -36,7 +37,24 @@
   </div>
 
   <p id="podatki"></p>
-  <p class="navodilo">Premikanje: puščice ali W, A, S, D. Če greš nazaj, se pot izbriše.<br>Igra: pobiraj kovance, beži pred vijoličnimi duhci in pridi do zelenega cilja.</p>
+  <p class="navodilo lab">Premikanje: puščice ali W, A, S, D. Če greš nazaj, se pot izbriše.</p>
+
+  <p class="navodilo igra-el">Poišči 🔑 in pobegni skozi izhod. ❄ zamrzne duhce (pojej jih!), ☀ poveča svetlobo, ♥ da življenje. Labirint se občasno premakne!</p>
+
+  <div id="zacetek">
+    <h2>LABIRINT</h2>
+    <p>Kaj želiš početi?</p>
+    <div class="izbire">
+      <button id="izbiraLab" class="izbira">
+        <b>Labirint</b>
+        <span>Ustvari labirint (4 oblike, poljubna velikost), poglej, kako ga računalnik reši, in opazuj barvanje poti.</span>
+      </button>
+      <button id="izbiraIgra" class="izbira">
+        <b>Igra</b>
+        <span>Beg iz labirinta v megli: poišči ključ, pazi na duhce in na potrese, ki prestavljajo stene.</span>
+      </button>
+    </div>
+  </div>
 
   <script src="script.js"></script>
 </body>
