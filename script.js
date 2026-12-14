@@ -78,12 +78,26 @@ function novaIgra() {
   document.getElementById("sirina").value = sirina;
   document.getElementById("visina").value = visina;
 
-  velikost = Math.max(6, Math.floor(700 / Math.max(sirina, visina)));
-  platno.width = sirina * velikost;
-  platno.height = visina * velikost;
-
   ustvariLabirint();
+  prilagodiVelikost();
   ponastavi();
+}
+
+// velikost labirinta prilagodimo oknu (da se prilega na telefon, tablico in veliki zaslon)
+function prilagodiVelikost() {
+  var prostorSirina = Math.min(window.innerWidth - 50, 1000);
+  var prostorVisina = window.innerHeight - 240;
+  var prostor = Math.max(150, Math.min(prostorSirina, prostorVisina));
+  velikost = Math.max(3, Math.floor(prostor / Math.max(sirina, visina)));
+
+  // za ostro sliko na zaslonih z visoko ločljivostjo
+  var dpr = window.devicePixelRatio || 1;
+  platno.width = sirina * velikost * dpr;
+  platno.height = visina * velikost * dpr;
+  platno.style.width = (sirina * velikost) + "px";
+  platno.style.height = (visina * velikost) + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  narisi();
 }
 
 function ponastavi() {
@@ -308,5 +322,25 @@ document.addEventListener("keydown", function (e) {
 document.getElementById("gumbNov").onclick = novaIgra;
 document.getElementById("gumbResi").onclick = resi;
 document.getElementById("gumbPonastavi").onclick = ponastavi;
+
+// poteg s prstom po labirintu (za telefon)
+var dotikX = 0, dotikY = 0;
+platno.addEventListener("touchstart", function (e) {
+  dotikX = e.touches[0].clientX;
+  dotikY = e.touches[0].clientY;
+}, {passive: true});
+platno.addEventListener("touchmove", function (e) { e.preventDefault(); }, {passive: false});
+platno.addEventListener("touchend", function (e) {
+  var ax = e.changedTouches[0].clientX - dotikX;
+  var ay = e.changedTouches[0].clientY - dotikY;
+  if (Math.max(Math.abs(ax), Math.abs(ay)) < 20) return;
+  if (Math.abs(ax) > Math.abs(ay)) premik(ax > 0 ? DESNO : LEVO);
+  else premik(ay > 0 ? DOL : GOR);
+});
+
+// ob spremembi velikosti okna labirint znova prilagodimo
+window.addEventListener("resize", function () {
+  if (labirint) prilagodiVelikost();
+});
 
 novaIgra();
