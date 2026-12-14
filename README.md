@@ -41,3 +41,6 @@ labirint/
 - **Reševanje:** BFS poišče najkrajšo pot od trenutnega položaja do cilja, objekt pa se nato premakne po njej.
 - **Risanje:** vse se riše na `<canvas>`.
 
+
+link do spleta:
+https://lilremzy.github.io/Labirint/
