@@ -1,6 +1,3 @@
-// verzija 7 (oblike, igra z meglo, ključem in potresi)
-
-// Vsak labirint je zgrajen iz celic. Vsaka celica ima seznam sosedov (nb).
 // Labirint nastane tako, da med nekaterimi sosedi porušimo steno (povezani).
 
 var platno = document.getElementById("platno");
@@ -1000,11 +997,42 @@ setInterval(function () {
 
 // ---------- začetni zaslon ----------
 
+var izbNacin = "lab";
+var izbOblika = "pravokotna";
+
+// pokaže, kaj je izbrano na začetnem zaslonu
+function osveziZacetek() {
+  document.getElementById("izbiraLab").classList.toggle("izbrana", izbNacin == "lab");
+  document.getElementById("izbiraIgra").classList.toggle("izbrana", izbNacin == "igra");
+  var g = document.querySelectorAll(".oblika-gumb");
+  for (var i = 0; i < g.length; i++) g[i].classList.toggle("izbrana", g[i].dataset.o == izbOblika);
+
+  // velikost izbiramo samo pri labirintu; v igri se povečuje sama
+  document.getElementById("zVelikost").style.display = izbNacin == "lab" ? "block" : "none";
+  document.getElementById("zOpomba").style.display = izbNacin == "igra" ? "block" : "none";
+  var brez = (izbOblika == "krozna" || izbOblika == "trikotna");
+  document.getElementById("zSirina").disabled = brez;
+  document.getElementById("zOznakaSirina").style.opacity = brez ? 0.4 : 1;
+  document.getElementById("zOznakaVisina").innerHTML =
+    izbOblika == "krozna" ? "Obroči:" : (izbOblika == "trikotna" ? "Vrstice:" : "Višina:");
+}
+
+// gumb »Začni« na začetnem zaslonu
+function zacni() {
+  document.getElementById("oblika").value = izbOblika;
+  document.getElementById("sirina").value = document.getElementById("zSirina").value;
+  document.getElementById("visina").value = document.getElementById("zVisina").value;
+  if (izbNacin == "igra") zagonIgra(); else zagonLabirint();
+}
+
 function skrijZacetek() {
   document.getElementById("zacetek").style.display = "none";
 }
 
 function pokaziZacetek() {
+  izbOblika = oblika;
+  izbNacin = igra ? "igra" : "lab";
+  osveziZacetek();
   nacin = "meni";
   if (igra) igra.pavza = true;
   platno.classList.remove("nevarnost");
@@ -1045,8 +1073,20 @@ document.getElementById("gumbResi").onclick = resi;
 document.getElementById("gumbPonastavi").onclick = ponastavi;
 document.getElementById("gumbIgra").onclick = zacniIgro;
 document.getElementById("gumbMeni").onclick = pokaziZacetek;
-document.getElementById("izbiraLab").onclick = zagonLabirint;
-document.getElementById("izbiraIgra").onclick = zagonIgra;
+document.getElementById("izbiraLab").onclick = function () { izbNacin = "lab"; osveziZacetek(); };
+document.getElementById("izbiraIgra").onclick = function () { izbNacin = "igra"; osveziZacetek(); };
+document.getElementById("gumbZacni").onclick = zacni;
+var gumbiOblik = document.querySelectorAll(".oblika-gumb");
+for (var i = 0; i < gumbiOblik.length; i++) {
+  gumbiOblik[i].onclick = function () {
+    izbOblika = this.dataset.o;
+    // primerna začetna velikost za vsako obliko
+    var privzeto = {pravokotna: 30, krozna: 15, trikotna: 20, sestkotna: 20};
+    document.getElementById("zVisina").value = privzeto[izbOblika];
+    document.getElementById("zSirina").value = privzeto[izbOblika];
+    osveziZacetek();
+  };
+}
 document.getElementById("oblika").onchange = function () {
   if (nacin == "igra") zacniIgro(); else { igra = null; novaIgra(); }
 };
@@ -1069,6 +1109,8 @@ platno.addEventListener("touchend", function (e) {
 window.addEventListener("resize", function () {
   if (cel.length > 0) prilagodiVelikost();
 });
+
+osveziZacetek();
 
 // če pride do napake, jo izpišemo na strani (da jo vidimo brez konzole)
 window.onerror = function (sporocilo, datoteka, vrstica) {
