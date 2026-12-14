@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Labirint</title>
-  <link rel="icon" type="images/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -43,17 +43,35 @@
 
   <div id="zacetek">
     <h2>LABIRINT</h2>
-    <p>Kaj želiš početi?</p>
+
+    <p class="vprasanje">1. Kaj želiš početi?</p>
     <div class="izbire">
-      <button id="izbiraLab" class="izbira">
+      <button id="izbiraLab" class="izbira izbrana">
         <b>Labirint</b>
-        <span>Ustvari labirint (4 oblike, poljubna velikost), poglej, kako ga računalnik reši, in opazuj barvanje poti.</span>
+        <span>Ustvari labirint, poglej, kako ga računalnik reši, in opazuj barvanje poti.</span>
       </button>
       <button id="izbiraIgra" class="izbira">
         <b>Igra</b>
         <span>Beg iz labirinta v megli: poišči ključ, pazi na duhce in na potrese, ki prestavljajo stene.</span>
       </button>
     </div>
+
+    <p class="vprasanje">2. Kakšne oblike naj bo labirint?</p>
+    <div class="oblike">
+      <button class="oblika-gumb izbrana" data-o="pravokotna"><i>▭</i>Pravokotni</button>
+      <button class="oblika-gumb" data-o="krozna"><i>◯</i>Krožni</button>
+      <button class="oblika-gumb" data-o="trikotna"><i>△</i>Trikotni</button>
+      <button class="oblika-gumb" data-o="sestkotna"><i>⬡</i>Šesterokotni</button>
+    </div>
+
+    <div id="zVelikost">
+      <p class="vprasanje">3. Kako velik?</p>
+      <span id="zOznakaSirina">Širina:</span> <input type="number" id="zSirina" min="5" max="80" value="30">
+      <span id="zOznakaVisina">Višina:</span> <input type="number" id="zVisina" min="5" max="80" value="30">
+    </div>
+    <p id="zOpomba">V igri se labirint z vsakim nivojem poveča.</p>
+
+    <button id="gumbZacni">Začni</button>
   </div>
 
   <script src="script.js"></script>
