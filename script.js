@@ -214,27 +214,38 @@ function korakAnimacije() {
 // ---------- risanje ----------
 
 function narisi() {
-  ctx.clearRect(0, 0, platno.width, platno.height);
+  // ozadje
+  ctx.fillStyle = "#fbf8f1";
+  ctx.fillRect(0, 0, platno.width, platno.height);
 
   // preiskane celice
-  ctx.fillStyle = "#cfe3ff";
+  ctx.fillStyle = "#d9e8ff";
   for (var i = 0; i < preiskano.length; i++) {
     ctx.fillRect(preiskano[i].x * velikost, preiskano[i].y * velikost, velikost, velikost);
   }
 
-  // začetek in cilj
-  ctx.fillStyle = "#ffe08a";
+  // začetek in cilj (z napisoma S in C, če je dovolj prostora)
+  ctx.fillStyle = "#ffd966";
   ctx.fillRect(0, 0, velikost, velikost);
-  ctx.fillStyle = "#8be28b";
+  ctx.fillStyle = "#7ed990";
   ctx.fillRect((sirina - 1) * velikost, (visina - 1) * velikost, velikost, velikost);
+  if (velikost >= 14) {
+    ctx.fillStyle = "#5c4a00";
+    ctx.font = "bold " + Math.floor(velikost * 0.5) + "px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("S", velikost / 2, velikost / 2 + 1);
+    ctx.fillStyle = "#14532d";
+    ctx.fillText("C", (sirina - 0.5) * velikost, (visina - 0.5) * velikost + 1);
+  }
 
-  // pot (barva se počasi spreminja od rdeče proti modri)
-  ctx.lineWidth = velikost * 0.4;
+  // pot (barva se počasi spreminja od oranžne prek zelene do modre)
+  ctx.lineWidth = velikost * 0.38;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   var skupaj = Math.max(pot.length, sirina + visina);
   for (var i = 1; i < pot.length; i++) {
-    ctx.strokeStyle = "hsl(" + (i / skupaj * 240) + ", 80%, 50%)";
+    ctx.strokeStyle = "hsl(" + (25 + i / skupaj * 200) + ", 75%, 55%)";
     ctx.beginPath();
     ctx.moveTo(pot[i - 1].x * velikost + velikost / 2, pot[i - 1].y * velikost + velikost / 2);
     ctx.lineTo(pot[i].x * velikost + velikost / 2, pot[i].y * velikost + velikost / 2);
@@ -242,9 +253,9 @@ function narisi() {
   }
 
   // stene
-  ctx.strokeStyle = "black";
-  ctx.lineWidth = 2;
-  ctx.lineCap = "butt";
+  ctx.strokeStyle = "#1d2b53";
+  ctx.lineWidth = Math.max(2, velikost / 9);
+  ctx.lineCap = "round";
   ctx.beginPath();
   for (var y = 0; y < visina; y++) {
     for (var x = 0; x < sirina; x++) {
@@ -259,10 +270,20 @@ function narisi() {
   }
   ctx.stroke();
 
-  // igralec
-  ctx.fillStyle = "red";
+  // igralec (rdeča kroglica z belim robom in odsevom)
+  var ix = igralec.x * velikost + velikost / 2;
+  var iy = igralec.y * velikost + velikost / 2;
+  var r = velikost * 0.3;
+  ctx.fillStyle = "#e03131";
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = Math.max(1.5, velikost / 14);
   ctx.beginPath();
-  ctx.arc(igralec.x * velikost + velikost / 2, igralec.y * velikost + velikost / 2, velikost * 0.3, 0, Math.PI * 2);
+  ctx.arc(ix, iy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+  ctx.beginPath();
+  ctx.arc(ix - r * 0.35, iy - r * 0.35, r * 0.3, 0, Math.PI * 2);
   ctx.fill();
 }
 
