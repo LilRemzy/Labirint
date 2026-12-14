@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labirint</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <h1>Labirint</h1>
+
+  <div id="meni">
+    Širina: <input type="number" id="sirina" min="5" max="80" value="30">
+    Višina: <input type="number" id="visina" min="5" max="80" value="30">
+    <button id="gumbNov">Nov labirint</button>
+    <button id="gumbResi">Reši</button>
+    <button id="gumbPonastavi">Ponastavi</button>
+    Hitrost: <input type="range" id="hitrost" min="1" max="100" value="40">
+  </div>
+
+  <div id="okvir">
+    <canvas id="platno"></canvas>
+    <div id="cilj-sporocilo"></div>
+  </div>
+
+  <p id="podatki"></p>
+  <p class="navodilo">Premikanje: puščice ali W, A, S, D. Če greš nazaj, se pot izbriše.</p>
+
+  <script src="script.js"></script>
+</body>
+</html>
