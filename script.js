@@ -1,110 +1,302 @@
-// verzija 3 (če te vrstice ni na vrhu, imaš staro datoteko)
-// smeri so shranjene kot biti: 1 = gor, 2 = desno, 4 = dol, 8 = levo
-var GOR = 1, DESNO = 2, DOL = 4, LEVO = 8;
-var dx = {1: 0, 2: 1, 4: 0, 8: -1};
-var dy = {1: -1, 2: 0, 4: 1, 8: 0};
-var nasprotna = {1: DOL, 2: LEVO, 4: GOR, 8: DESNO};
+// verzija 4 (podpira oblike: pravokotni, krožni, trikotni, šesterokotni)
+
+// Vsak labirint je zgrajen iz celic. Vsaka celica ima seznam sosedov (nb).
+// Labirint nastane tako, da med nekaterimi sosedi porušimo steno (povezani).
 
 var platno = document.getElementById("platno");
 var ctx = platno.getContext("2d");
 
+var oblika = "pravokotna";
 var sirina = 30;
 var visina = 30;
-var velikost = 24;       // velikost ene celice v pikslih
 
-var labirint;            // labirint[y][x] = kam lahko greš iz te celice
-var igralec = {x: 0, y: 0};   // trenutna pozicija
-var pot = [{x: 0, y: 0}];     // seznam celic, po katerih smo šli
-var preiskano = [];      // celice, ki jih je pregledal algoritem
+var cel = [];            // vse celice: {cx, cy, nb: [], poly ali sek}
+var stene = [];          // vse stene: {a, b, ...}   (b = -1 pomeni zunanji rob)
+var okvir = {x0: 0, y0: 0, x1: 1, y1: 1};   // meje labirinta
+var povezani = {};       // povezani["a,b"] = true, če je med celicama a in b prehod
+var otvor = [];          // otvor[i] = seznam sosedov, do katerih lahko greš
+var zacetek = 0;
+var cilj = 0;
+var med = 1;             // tipična razdalja med sosednjima celicama
+
+var S = 10;              // koliko pikslov je ena enota
+var ROB = 4;             // prazen rob okoli labirinta v pikslih
+
+var igralec = 0;         // indeks celice, kjer je igralec
+var pot = [0];           // indeksi celic, po katerih smo šli
+var preiskano = [];      // vrstni red celic, ki jih je pregledal algoritem
+var stPreiskano = 0;     // koliko jih trenutno prikažemo
 var koraki = 0;
 var konec = false;
-var animacija = null;    // podatki o samodejnem reševanju
+var animacija = null;
+
+
+// ---------- gradnja oblik ----------
+
+function kljuc(v) {
+  return Math.round(v[0] * 1000) + "," + Math.round(v[1] * 1000);
+}
+
+// iz seznama poligonov naredi celice. Sosede najdemo tako, da poiščemo skupne robove.
+function izPoligonov(poligoni) {
+  var c = [];
+  var st = [];
+  var robovi = {};
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+
+  for (var i = 0; i < poligoni.length; i++) {
+    var p = poligoni[i];
+    var sx = 0, sy = 0;
+    for (var k = 0; k < p.length; k++) {
+      sx += p[k][0];
+      sy += p[k][1];
+      x0 = Math.min(x0, p[k][0]); x1 = Math.max(x1, p[k][0]);
+      y0 = Math.min(y0, p[k][1]); y1 = Math.max(y1, p[k][1]);
+    }
+    c.push({cx: sx / p.length, cy: sy / p.length, poly: p, nb: []});
+
+    for (var k = 0; k < p.length; k++) {
+      var a = p[k];
+      var b = p[(k + 1) % p.length];
+      var ka = kljuc(a), kb = kljuc(b);
+      var kl = ka < kb ? ka + "|" + kb : kb + "|" + ka;
+
+      if (robovi[kl] !== undefined) {
+        // ta rob je že pripadal drugi celici, torej sta sosedi
+        var j = robovi[kl].celica;
+        c[i].nb.push(j);
+        c[j].nb.push(i);
+        robovi[kl].stena.b = i;
+      } else {
+        var s = {t: "l", a: i, b: -1, x1: a[0], y1: a[1], x2: b[0], y2: b[1]};
+        st.push(s);
+        robovi[kl] = {celica: i, stena: s};
+      }
+    }
+  }
+  return {cel: c, stene: st, okvir: {x0: x0, y0: y0, x1: x1, y1: y1}};
+}
+
+function gradiPravokotnik(w, h) {
+  var p = [];
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      p.push([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]);
+    }
+  }
+  var r = izPoligonov(p);
+  r.zacetek = 0;
+  r.cilj = w * h - 1;
+  return r;
+}
+
+function gradiSestkotnik(w, h) {
+  var p = [];
+  var sq = Math.sqrt(3);
+  for (var r = 0; r < h; r++) {
+    for (var c = 0; c < w; c++) {
+      var cx = sq * (c + 0.5 * (r % 2));
+      var cy = 1.5 * r;
+      var tocke = [];
+      for (var k = 0; k < 6; k++) {
+        var kot = (60 * k - 30) * Math.PI / 180;
+        tocke.push([cx + Math.cos(kot), cy + Math.sin(kot)]);
+      }
+      p.push(tocke);
+    }
+  }
+  var r2 = izPoligonov(p);
+  r2.zacetek = 0;
+  r2.cilj = w * h - 1;
+  return r2;
+}
+
+// velik trikotnik, sestavljen iz majhnih trikotnikov (vrstica r ima 2r+1 trikotnikov)
+function gradiTrikotnik(n) {
+  var p = [];
+  var h = Math.sqrt(3) / 2;
+  for (var r = 0; r < n; r++) {
+    for (var j = 0; j <= 2 * r; j++) {
+      var k = Math.floor(j / 2);
+      if (j % 2 == 0) {
+        var x0 = -(r + 1) / 2 + k;
+        p.push([[x0 + 0.5, r * h], [x0 + 1, (r + 1) * h], [x0, (r + 1) * h]]);
+      } else {
+        var x1 = -r / 2 + k;
+        p.push([[x1, r * h], [x1 + 1, r * h], [x1 + 0.5, (r + 1) * h]]);
+      }
+    }
+  }
+  var r = izPoligonov(p);
+  r.zacetek = 0;
+  var zadnja = n - 1;
+  r.cilj = zadnja * zadnja + 2 * Math.floor(zadnja / 2);   // sredina spodnje vrstice
+  return r;
+}
+
+// krožni labirint: obroči, razdeljeni na izseke
+function gradiKrog(R) {
+  var c = [];
+  var st = [];
+  var prsteni = [{n: 1, zac: 0, razmerje: 1}];
+  c.push({cx: 0, cy: 0, sek: {r1: 0, r2: 1, a1: 0, a2: 2 * Math.PI}, nb: []});
+
+  for (var i = 1; i < R; i++) {
+    var pred = prsteni[i - 1].n;
+    var razmerje = Math.max(1, Math.round(2 * Math.PI * i / pred));
+    var n = pred * razmerje;
+    var zac = c.length;
+    prsteni.push({n: n, zac: zac, razmerje: razmerje});
+
+    for (var j = 0; j < n; j++) {
+      var a1 = 2 * Math.PI * j / n;
+      var a2 = 2 * Math.PI * (j + 1) / n;
+      var am = (a1 + a2) / 2;
+      c.push({cx: (i + 0.5) * Math.cos(am), cy: (i + 0.5) * Math.sin(am),
+              sek: {r1: i, r2: i + 1, a1: a1, a2: a2}, nb: []});
+    }
+
+    // najprej naredimo vse celice obroča, šele nato povezave med njimi
+    for (var j = 0; j < n; j++) {
+      var a1 = 2 * Math.PI * j / n;
+      var a2 = 2 * Math.PI * (j + 1) / n;
+      var idx = zac + j;
+
+      // sosed v istem obroču (stena je radialna črta)
+      var naslednji = zac + (j + 1) % n;
+      st.push({t: "l", a: idx, b: naslednji,
+               x1: i * Math.cos(a2), y1: i * Math.sin(a2),
+               x2: (i + 1) * Math.cos(a2), y2: (i + 1) * Math.sin(a2)});
+      c[idx].nb.push(naslednji);
+      c[naslednji].nb.push(idx);
+
+      // sosed v notranjem obroču (stena je lok)
+      var starsi = prsteni[i - 1].zac + Math.floor(j / razmerje);
+      st.push({t: "a", a: idx, b: starsi, r: i, a1: a1, a2: a2});
+      c[idx].nb.push(starsi);
+      c[starsi].nb.push(idx);
+
+      // zunanji rob
+      if (i == R - 1) {
+        st.push({t: "a", a: idx, b: -1, r: i + 1, a1: a1, a2: a2});
+      }
+    }
+  }
+  var zadnji = prsteni[R - 1];
+  return {cel: c, stene: st, okvir: {x0: -R, y0: -R, x1: R, y1: R},
+          zacetek: 0, cilj: zadnji.zac + Math.floor(zadnji.n / 4)};
+}
 
 
 // ---------- ustvarjanje labirinta ----------
 
+function povezi(a, b) {
+  povezani[Math.min(a, b) + "," + Math.max(a, b)] = true;
+  otvor[a].push(b);
+  otvor[b].push(a);
+}
+
+function jePovezan(a, b) {
+  return povezani[Math.min(a, b) + "," + Math.max(a, b)] === true;
+}
+
 function ustvariLabirint() {
-  labirint = [];
+  var n = cel.length;
+  povezani = {};
+  otvor = [];
   var obiskano = [];
-  for (var y = 0; y < visina; y++) {
-    labirint.push([]);
-    obiskano.push([]);
-    for (var x = 0; x < sirina; x++) {
-      labirint[y].push(0);
-      obiskano[y].push(false);
-    }
+  for (var i = 0; i < n; i++) {
+    otvor.push([]);
+    obiskano.push(false);
   }
 
   // iskanje v globino s skladom
-  var sklad = [[0, 0]];
-  obiskano[0][0] = true;
-
+  var sklad = [0];
+  obiskano[0] = true;
   while (sklad.length > 0) {
-    var trenutna = sklad[sklad.length - 1];
-    var x = trenutna[0];
-    var y = trenutna[1];
-
-    // poiščemo sosede, ki še niso obiskani
-    var mozne = [];
-    var smeri = [GOR, DESNO, DOL, LEVO];
-    for (var i = 0; i < smeri.length; i++) {
-      var s = smeri[i];
-      var nx = x + dx[s];
-      var ny = y + dy[s];
-      if (nx >= 0 && ny >= 0 && nx < sirina && ny < visina && !obiskano[ny][nx]) {
-        mozne.push(s);
-      }
+    var t = sklad[sklad.length - 1];
+    var mozni = [];
+    for (var i = 0; i < cel[t].nb.length; i++) {
+      if (!obiskano[cel[t].nb[i]]) mozni.push(cel[t].nb[i]);
     }
-
-    if (mozne.length == 0) {
+    if (mozni.length == 0) {
       sklad.pop();
     } else {
-      var smer = mozne[Math.floor(Math.random() * mozne.length)];
-      var nx = x + dx[smer];
-      var ny = y + dy[smer];
-      labirint[y][x] = labirint[y][x] | smer;
-      labirint[ny][nx] = labirint[ny][nx] | nasprotna[smer];
-      obiskano[ny][nx] = true;
-      sklad.push([nx, ny]);
+      var naslednji = mozni[Math.floor(Math.random() * mozni.length)];
+      povezi(t, naslednji);
+      obiskano[naslednji] = true;
+      sklad.push(naslednji);
     }
   }
 }
 
+function izracunajMed() {
+  // mediana razdalj do najbližjega soseda (za velikost poti in kroglice)
+  var r = [];
+  for (var i = 0; i < cel.length; i++) {
+    var najm = 1e9;
+    for (var j = 0; j < cel[i].nb.length; j++) {
+      var o = cel[cel[i].nb[j]];
+      najm = Math.min(najm, Math.hypot(o.cx - cel[i].cx, o.cy - cel[i].cy));
+    }
+    if (najm < 1e9) r.push(najm);
+  }
+  r.sort(function (a, b) { return a - b; });
+  med = r[Math.floor(r.length / 2)] || 1;
+}
+
 function novaIgra() {
+  oblika = document.getElementById("oblika").value;
   sirina = parseInt(document.getElementById("sirina").value) || 30;
   visina = parseInt(document.getElementById("visina").value) || 30;
-  // omejimo velikost
   sirina = Math.max(5, Math.min(80, sirina));
   visina = Math.max(5, Math.min(80, visina));
+  if (oblika == "krozna") visina = Math.min(visina, 40);
+
+  var r;
+  if (oblika == "krozna") r = gradiKrog(visina);
+  else if (oblika == "trikotna") r = gradiTrikotnik(visina);
+  else if (oblika == "sestkotna") r = gradiSestkotnik(sirina, visina);
+  else r = gradiPravokotnik(sirina, visina);
+
+  cel = r.cel;
+  stene = r.stene;
+  okvir = r.okvir;
+  zacetek = r.zacetek;
+  cilj = r.cilj;
+
   document.getElementById("sirina").value = sirina;
   document.getElementById("visina").value = visina;
+  prilagodiGumbe();
 
+  izracunajMed();
   ustvariLabirint();
+  // staro stanje igre ne ustreza novim celicam, zato ga najprej ponastavimo
+  igralec = zacetek;
+  pot = [zacetek];
+  preiskano = [];
+  stPreiskano = 0;
+  animacija = null;
   prilagodiVelikost();
   ponastavi();
 }
 
-// velikost labirinta prilagodimo oknu (da se prilega na telefon, tablico in veliki zaslon)
-function prilagodiVelikost() {
-  var prostorSirina = Math.min(window.innerWidth - 50, 1000);
-  var prostorVisina = window.innerHeight - 240;
-  var prostor = Math.max(150, Math.min(prostorSirina, prostorVisina));
-  velikost = Math.max(3, Math.floor(prostor / Math.max(sirina, visina)));
-
-  // za ostro sliko na zaslonih z visoko ločljivostjo
-  var dpr = window.devicePixelRatio || 1;
-  platno.width = sirina * velikost * dpr;
-  platno.height = visina * velikost * dpr;
-  platno.style.width = (sirina * velikost) + "px";
-  platno.style.height = (visina * velikost) + "px";
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (igralec) narisi();   // ob prvem zagonu igralca še ni
+// pri krožnem in trikotnem labirintu širine ne potrebujemo
+function prilagodiGumbe() {
+  var brezSirine = (oblika == "krozna" || oblika == "trikotna");
+  document.getElementById("sirina").disabled = brezSirine;
+  document.getElementById("oznakaSirina").style.opacity = brezSirine ? 0.4 : 1;
+  var ime = "Višina:";
+  if (oblika == "krozna") ime = "Obroči:";
+  if (oblika == "trikotna") ime = "Vrstice:";
+  document.getElementById("oznakaVisina").innerHTML = ime;
 }
 
 function ponastavi() {
-  igralec = {x: 0, y: 0};
-  pot = [{x: 0, y: 0}];
+  igralec = zacetek;
+  pot = [zacetek];
   preiskano = [];
+  stPreiskano = 0;
   koraki = 0;
   konec = false;
   animacija = null;
@@ -113,27 +305,58 @@ function ponastavi() {
   izpisi();
 }
 
+// velikost labirinta prilagodimo oknu (da se prilega na telefon, tablico in veliki zaslon)
+function prilagodiVelikost() {
+  var prostorSirina = Math.min(window.innerWidth - 50, 1000);
+  var prostorVisina = window.innerHeight - 240;
+  var prostor = Math.max(150, Math.min(prostorSirina, prostorVisina));
+  var bw = okvir.x1 - okvir.x0;
+  var bh = okvir.y1 - okvir.y0;
+  S = (prostor - 2 * ROB) / Math.max(bw, bh);
+
+  var w = Math.ceil(bw * S + 2 * ROB);
+  var h = Math.ceil(bh * S + 2 * ROB);
+  var dpr = window.devicePixelRatio || 1;
+  platno.width = w * dpr;
+  platno.height = h * dpr;
+  platno.style.width = w + "px";
+  platno.style.height = h + "px";
+  if (cel.length > 0) narisi();
+}
+
 
 // ---------- premikanje ----------
 
-function premik(smer) {
+// smer je vektor (dx, dy); izberemo soseda, ki je najbolj v tej smeri
+function premik(dx, dy) {
   if (konec || animacija) return;
-  if ((labirint[igralec.y][igralec.x] & smer) == 0) return;   // stena
-  naCelico(igralec.x + dx[smer], igralec.y + dy[smer]);
+  var najboljsi = -1;
+  var najDot = 0.3;
+  var t = cel[igralec];
+  for (var i = 0; i < otvor[igralec].length; i++) {
+    var o = cel[otvor[igralec][i]];
+    var d = Math.hypot(o.cx - t.cx, o.cy - t.cy);
+    var dot = ((o.cx - t.cx) * dx + (o.cy - t.cy) * dy) / d;
+    if (dot > najDot) {
+      najDot = dot;
+      najboljsi = otvor[igralec][i];
+    }
+  }
+  if (najboljsi >= 0) naCelico(najboljsi);
 }
 
-function naCelico(x, y) {
+function naCelico(i) {
   var n = pot.length;
   // če gremo nazaj na prejšnjo celico, pot izbrišemo
-  if (n > 1 && pot[n - 2].x == x && pot[n - 2].y == y) {
+  if (n > 1 && pot[n - 2] == i) {
     pot.pop();
   } else {
-    pot.push({x: x, y: y});
+    pot.push(i);
   }
-  igralec = {x: x, y: y};
+  igralec = i;
   koraki++;
 
-  if (x == sirina - 1 && y == visina - 1) {
+  if (i == cilj) {
     konec = true;
     animacija = null;
     var okno = document.getElementById("cilj-sporocilo");
@@ -147,42 +370,32 @@ function naCelico(x, y) {
 
 // ---------- samodejno reševanje (BFS) ----------
 
-function poisciPot(zacetek) {
-  var prej = [];
-  for (var y = 0; y < visina; y++) {
-    prej.push([]);
-    for (var x = 0; x < sirina; x++) prej[y].push(null);
-  }
-
-  var vrsta = [zacetek];
+function poisciPot(od) {
+  var prej = new Array(cel.length).fill(-1);
+  var vrsta = [od];
   var vrstniRed = [];
-  prej[zacetek.y][zacetek.x] = zacetek;
+  prej[od] = od;
   var i = 0;
 
   while (i < vrsta.length) {
     var c = vrsta[i];
     i++;
     vrstniRed.push(c);
-    if (c.x == sirina - 1 && c.y == visina - 1) break;
-
-    var smeri = [GOR, DESNO, DOL, LEVO];
-    for (var j = 0; j < 4; j++) {
-      var s = smeri[j];
-      if ((labirint[c.y][c.x] & s) == 0) continue;
-      var nx = c.x + dx[s];
-      var ny = c.y + dy[s];
-      if (prej[ny][nx] != null) continue;
-      prej[ny][nx] = c;
-      vrsta.push({x: nx, y: ny});
+    if (c == cilj) break;
+    for (var j = 0; j < otvor[c].length; j++) {
+      var n = otvor[c][j];
+      if (prej[n] != -1) continue;
+      prej[n] = c;
+      vrsta.push(n);
     }
   }
 
   // pot sestavimo od cilja nazaj do začetka
   var rezultat = [];
-  var c = {x: sirina - 1, y: visina - 1};
-  while (c.x != zacetek.x || c.y != zacetek.y) {
-    rezultat.push(c);
-    c = prej[c.y][c.x];
+  var t = cilj;
+  while (t != od) {
+    rezultat.push(t);
+    t = prej[t];
   }
   rezultat.reverse();
   return {pot: rezultat, pregledano: vrstniRed};
@@ -192,8 +405,9 @@ function resi() {
   if (konec) ponastavi();
   if (animacija) return;
   var r = poisciPot(igralec);
-  preiskano = [];
-  animacija = {pot: r.pot, pregledano: r.pregledano, i: 0, j: 0, zadnjiCas: Date.now(), ostanek: 0};
+  preiskano = r.pregledano;
+  stPreiskano = 0;
+  animacija = {pot: r.pot, i: 0, zadnjiCas: Date.now(), ostanek: 0};
   requestAnimationFrame(korakAnimacije);
 }
 
@@ -205,17 +419,17 @@ function korakAnimacije() {
   animacija.zadnjiCas = zdaj;
   var k = Math.floor(animacija.ostanek);
   animacija.ostanek -= k;
+  var skok = Math.max(3, Math.ceil(cel.length / 200));   // pri velikih labirintih gre iskanje hitreje
 
   for (var n = 0; n < k && animacija; n++) {
-    if (animacija.j < animacija.pregledano.length) {
+    if (stPreiskano < preiskano.length) {
       // najprej pokažemo, katere celice je algoritem pregledal
-      animacija.j += 3;
-      preiskano = animacija.pregledano.slice(0, animacija.j);
+      stPreiskano = Math.min(preiskano.length, stPreiskano + skok);
     } else if (animacija.i < animacija.pot.length) {
-      var c = animacija.pot[animacija.i];
-      animacija.i++;
       var a = animacija;
-      naCelico(c.x, c.y);
+      var c = a.pot[a.i];
+      a.i++;
+      naCelico(c);
       if (a.i >= a.pot.length) animacija = null;
     } else {
       animacija = null;
@@ -228,70 +442,97 @@ function korakAnimacije() {
 
 // ---------- risanje ----------
 
+// pot ene celice (poligon ali izsek kroga) v enotah labirinta
+function potCelice(c) {
+  if (c.poly) {
+    ctx.moveTo(c.poly[0][0], c.poly[0][1]);
+    for (var k = 1; k < c.poly.length; k++) ctx.lineTo(c.poly[k][0], c.poly[k][1]);
+    ctx.closePath();
+  } else {
+    var s = c.sek;
+    ctx.moveTo(s.r2 * Math.cos(s.a1), s.r2 * Math.sin(s.a1));
+    ctx.arc(0, 0, s.r2, s.a1, s.a2);
+    ctx.arc(0, 0, s.r1, s.a2, s.a1, true);
+    ctx.closePath();
+  }
+}
+
+function pobarvaj(i, barva) {
+  ctx.fillStyle = barva;
+  ctx.beginPath();
+  potCelice(cel[i]);
+  ctx.fill();
+}
+
 function narisi() {
-  // ozadje
+  var dpr = window.devicePixelRatio || 1;
+
+  // ozadje (v pikslih)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#fbf8f1";
   ctx.fillRect(0, 0, platno.width, platno.height);
 
-  // preiskane celice
-  ctx.fillStyle = "#d9e8ff";
-  for (var i = 0; i < preiskano.length; i++) {
-    ctx.fillRect(preiskano[i].x * velikost, preiskano[i].y * velikost, velikost, velikost);
-  }
+  // od tu naprej rišemo v enotah labirinta
+  ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * (ROB - okvir.x0 * S), dpr * (ROB - okvir.y0 * S));
 
-  // začetek in cilj (z napisoma S in C, če je dovolj prostora)
-  ctx.fillStyle = "#ffd966";
-  ctx.fillRect(0, 0, velikost, velikost);
-  ctx.fillStyle = "#7ed990";
-  ctx.fillRect((sirina - 1) * velikost, (visina - 1) * velikost, velikost, velikost);
-  if (velikost >= 14) {
-    ctx.fillStyle = "#5c4a00";
-    ctx.font = "bold " + Math.floor(velikost * 0.5) + "px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("S", velikost / 2, velikost / 2 + 1);
-    ctx.fillStyle = "#14532d";
-    ctx.fillText("C", (sirina - 0.5) * velikost, (visina - 0.5) * velikost + 1);
-  }
+  // preiskane celice
+  for (var i = 0; i < stPreiskano; i++) pobarvaj(preiskano[i], "#d9e8ff");
+
+  // začetek in cilj
+  pobarvaj(zacetek, "#ffd966");
+  pobarvaj(cilj, "#7ed990");
 
   // pot (barva se počasi spreminja od oranžne prek zelene do modre)
-  ctx.lineWidth = velikost * 0.38;
+  ctx.lineWidth = med * 0.38;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  var skupaj = Math.max(pot.length, sirina + visina);
+  var skupaj = Math.max(pot.length, Math.sqrt(cel.length) * 2);
   for (var i = 1; i < pot.length; i++) {
+    var a = cel[pot[i - 1]];
+    var b = cel[pot[i]];
     ctx.strokeStyle = "hsl(" + (25 + i / skupaj * 200) + ", 75%, 55%)";
     ctx.beginPath();
-    ctx.moveTo(pot[i - 1].x * velikost + velikost / 2, pot[i - 1].y * velikost + velikost / 2);
-    ctx.lineTo(pot[i].x * velikost + velikost / 2, pot[i].y * velikost + velikost / 2);
+    ctx.moveTo(a.cx, a.cy);
+    ctx.lineTo(b.cx, b.cy);
     ctx.stroke();
   }
 
-  // stene
+  // stene (narišemo samo tiste, kjer ni prehoda)
   ctx.strokeStyle = "#1d2b53";
-  ctx.lineWidth = Math.max(2, velikost / 9);
+  ctx.lineWidth = Math.max(1.5, S * med * 0.09) / S;
   ctx.lineCap = "round";
   ctx.beginPath();
-  for (var y = 0; y < visina; y++) {
-    for (var x = 0; x < sirina; x++) {
-      var px = x * velikost;
-      var py = y * velikost;
-      var o = labirint[y][x];
-      if ((o & GOR) == 0)  { ctx.moveTo(px, py); ctx.lineTo(px + velikost, py); }
-      if ((o & LEVO) == 0) { ctx.moveTo(px, py); ctx.lineTo(px, py + velikost); }
-      if (y == visina - 1) { ctx.moveTo(px, py + velikost); ctx.lineTo(px + velikost, py + velikost); }
-      if (x == sirina - 1) { ctx.moveTo(px + velikost, py); ctx.lineTo(px + velikost, py + velikost); }
+  for (var i = 0; i < stene.length; i++) {
+    var s = stene[i];
+    if (s.b != -1 && jePovezan(s.a, s.b)) continue;
+    if (s.t == "l") {
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+    } else {
+      ctx.moveTo(s.r * Math.cos(s.a1), s.r * Math.sin(s.a1));
+      ctx.arc(0, 0, s.r, s.a1, s.a2);
     }
   }
   ctx.stroke();
 
+  // napisa S in C (če je dovolj prostora)
+  if (S * med >= 14) {
+    ctx.fillStyle = "#5c4a00";
+    ctx.font = "bold " + (med * 0.5) + "px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("S", cel[zacetek].cx, cel[zacetek].cy + med * 0.04);
+    ctx.fillStyle = "#14532d";
+    ctx.fillText("C", cel[cilj].cx, cel[cilj].cy + med * 0.04);
+  }
+
   // igralec (rdeča kroglica z belim robom in odsevom)
-  var ix = igralec.x * velikost + velikost / 2;
-  var iy = igralec.y * velikost + velikost / 2;
-  var r = velikost * 0.3;
+  var ix = cel[igralec].cx;
+  var iy = cel[igralec].cy;
+  var r = med * 0.3;
   ctx.fillStyle = "#e03131";
   ctx.strokeStyle = "white";
-  ctx.lineWidth = Math.max(1.5, velikost / 14);
+  ctx.lineWidth = Math.max(1.5, S * med / 14) / S;
   ctx.beginPath();
   ctx.arc(ix, iy, r, 0, Math.PI * 2);
   ctx.fill();
@@ -303,26 +544,31 @@ function narisi() {
 }
 
 function izpisi() {
+  var velikostTekst = sirina + " x " + visina;
+  if (oblika == "krozna") velikostTekst = visina + " obročev";
+  if (oblika == "trikotna") velikostTekst = visina + " vrstic";
   document.getElementById("podatki").innerHTML =
-    "Velikost: " + sirina + " x " + visina + " | Koraki: " + koraki + " | Dolžina poti: " + (pot.length - 1);
+    "Velikost: " + velikostTekst + " (" + cel.length + " celic) | Koraki: " + koraki +
+    " | Dolžina poti: " + (pot.length - 1);
 }
 
 
 // ---------- gumbi in tipke ----------
 
 document.addEventListener("keydown", function (e) {
-  var tipke = {ArrowUp: GOR, w: GOR, ArrowRight: DESNO, d: DESNO,
-               ArrowDown: DOL, s: DOL, ArrowLeft: LEVO, a: LEVO};
+  var tipke = {ArrowUp: [0, -1], w: [0, -1], ArrowRight: [1, 0], d: [1, 0],
+               ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0]};
   if (e.target.tagName == "INPUT" && e.target.type == "number") return;
   if (tipke[e.key]) {
     e.preventDefault();
-    premik(tipke[e.key]);
+    premik(tipke[e.key][0], tipke[e.key][1]);
   }
 });
 
 document.getElementById("gumbNov").onclick = novaIgra;
 document.getElementById("gumbResi").onclick = resi;
 document.getElementById("gumbPonastavi").onclick = ponastavi;
+document.getElementById("oblika").onchange = novaIgra;
 
 // poteg s prstom po labirintu (za telefon)
 var dotikX = 0, dotikY = 0;
@@ -335,13 +581,12 @@ platno.addEventListener("touchend", function (e) {
   var ax = e.changedTouches[0].clientX - dotikX;
   var ay = e.changedTouches[0].clientY - dotikY;
   if (Math.max(Math.abs(ax), Math.abs(ay)) < 20) return;
-  if (Math.abs(ax) > Math.abs(ay)) premik(ax > 0 ? DESNO : LEVO);
-  else premik(ay > 0 ? DOL : GOR);
+  premik(ax, ay);
 });
 
 // ob spremembi velikosti okna labirint znova prilagodimo
 window.addEventListener("resize", function () {
-  if (labirint) prilagodiVelikost();
+  if (cel.length > 0) prilagodiVelikost();
 });
 
 // če pride do napake, jo izpišemo na strani (da jo vidimo brez konzole)
@@ -355,5 +600,4 @@ novaIgra();
 // ko se stran povsem naloži, še enkrat prilagodimo velikost (okno je takrat že pravilne velikosti)
 window.addEventListener("load", function () {
   prilagodiVelikost();
-  izpisi();
 });
