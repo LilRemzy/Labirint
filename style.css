@@ -242,15 +242,29 @@ canvas.nevarnost {
 }
 
 #zacetek h2 {
-  margin: 0 0 4px 0;
-  font-size: 44px;
+  margin: 0 0 14px 0;
+  font-size: 40px;
   letter-spacing: 4px;
   color: #8fb0ff;
 }
 
-#zacetek p {
-  margin: 0 0 24px 0;
+#zacetek p.vprasanje {
+  margin: 16px 0 10px 0;
   color: #9aa6d0;
+  font-size: 15px;
+}
+
+#zacetek {
+  overflow: auto;
+  justify-content: flex-start;
+}
+
+#zacetek > :first-child {
+  margin-top: auto;
+}
+
+#zacetek > :last-child {
+  margin-bottom: auto;
 }
 
 .izbire {
@@ -262,7 +276,7 @@ canvas.nevarnost {
 
 button.izbira {
   width: 260px;
-  padding: 22px 20px;
+  padding: 16px 18px;
   background: #1a2449;
   color: #e6e9f5;
   border: 2px solid #3a4778;
@@ -272,6 +286,11 @@ button.izbira {
   transition: border-color 0.15s, transform 0.15s;
 }
 
+button.izbira.izbrana {
+  border-color: #8fb0ff;
+  background: #243060;
+}
+
 button.izbira:hover {
   border-color: #8fb0ff;
   transform: translateY(-3px);
@@ -279,8 +298,8 @@ button.izbira:hover {
 
 button.izbira b {
   display: block;
-  font-size: 26px;
-  margin-bottom: 10px;
+  font-size: 24px;
+  margin-bottom: 6px;
 }
 
 button.izbira:last-child b { color: #ffb347; }
@@ -293,9 +312,77 @@ button.izbira span {
   color: #aab3d6;
 }
 
-@media (max-height: 560px) {
-  #zacetek h2 { font-size: 28px; }
-  #zacetek p { margin-bottom: 12px; }
-  button.izbira { padding: 12px; }
+.oblike {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+button.oblika-gumb {
+  width: 120px;
+  padding: 10px 6px;
+  background: #1a2449;
+  color: #e6e9f5;
+  border: 2px solid #3a4778;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button.oblika-gumb i {
+  display: block;
+  font-style: normal;
+  font-size: 30px;
+  line-height: 1.1;
+  color: #8fb0ff;
+}
+
+button.oblika-gumb:hover { border-color: #8fb0ff; }
+button.oblika-gumb.izbrana { border-color: #8fb0ff; background: #243060; }
+
+#zVelikost input {
+  width: 60px;
+  padding: 6px;
+  margin: 0 10px 0 4px;
+  background: #0f1630;
+  color: #e6e9f5;
+  border: 1px solid #3a4778;
+  border-radius: 4px;
+  font-size: 15px;
+}
+
+#zVelikost input:disabled { opacity: 0.4; }
+
+#zOpomba {
+  display: none;
+  margin-top: 16px !important;
+  font-size: 14px;
+}
+
+#gumbZacni {
+  margin-top: 22px;
+  padding: 12px 50px;
+  background: #2f9e57;
+  color: white;
+  border: none;
+  border-bottom: 4px solid #1f6e3c;
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+#gumbZacni:hover { background: #3bb768; }
+
+@media (max-height: 640px) {
+  #zacetek h2 { font-size: 26px; margin-bottom: 4px; }
+  #zacetek p.vprasanje { margin: 8px 0 6px 0; }
+  button.izbira { padding: 8px 12px; width: 220px; }
   button.izbira span { display: none; }
+  button.oblika-gumb { padding: 6px; width: 100px; }
+  button.oblika-gumb i { font-size: 20px; }
+  #gumbZacni { margin-top: 12px; padding: 8px 40px; }
 }
