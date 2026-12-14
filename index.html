@@ -12,8 +12,15 @@
   <h1>Labirint</h1>
 
   <div id="meni">
-    Širina: <input type="number" id="sirina" min="5" max="80" value="30">
-    Višina: <input type="number" id="visina" min="5" max="80" value="30">
+    Oblika:
+    <select id="oblika">
+      <option value="pravokotna">Pravokotni</option>
+      <option value="krozna">Krožni</option>
+      <option value="trikotna">Trikotni</option>
+      <option value="sestkotna">Šesterokotni</option>
+    </select>
+    <span id="oznakaSirina">Širina:</span> <input type="number" id="sirina" min="5" max="80" value="30">
+    <span id="oznakaVisina">Višina:</span> <input type="number" id="visina" min="5" max="80" value="30">
     <button id="gumbNov">Nov labirint</button>
     <button id="gumbResi">Reši</button>
     <button id="gumbPonastavi">Ponastavi</button>
