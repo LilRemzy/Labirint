@@ -46,6 +46,21 @@ h1 {
   border-color: #8fb0ff;
 }
 
+#meni select {
+  padding: 5px 6px;
+  margin-right: 12px;
+  background: #0f1630;
+  color: #e6e9f5;
+  border: 1px solid #3a4778;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+#meni input:disabled {
+  opacity: 0.4;
+}
+
 #meni input[type=range] {
   cursor: pointer;
   accent-color: #3b6fd4;
