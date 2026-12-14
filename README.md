@@ -5,7 +5,8 @@ Labirint se generira sam, po njem pa lahko potuješ ročno ali pa ga reši raču
 
 ## Funkcije
 
-- Labirint poljubne velikosti (širina in višina od 5 do 80, privzeto 30 × 30)
+- Štiri oblike labirinta: pravokotni, krožni, trikotni in šesterokotni
+- Poljubna velikost (širina in višina od 5 do 80, privzeto 30 × 30). Pri krožnem labirintu višina pomeni število obročev (največ 40), pri trikotnem število vrstic, širina pa se ne uporablja
 - Naključno generiranje labirinta (iskanje v globino)
 - Ročno potovanje objekta od začetka (zgoraj levo) do cilja (spodaj desno)
 - Samodejno reševanje z iskanjem v širino (BFS), z animacijo preiskanih celic
@@ -13,11 +14,22 @@ Labirint se generira sam, po njem pa lahko potuješ ročno ali pa ga reši raču
 - Nastavljiva hitrost reševanja
 - Števec korakov in dolžine poti
 
+## Zagon
+
+Ni namestitve. Prenesi projekt in odpri `index.html` v brskalniku.
+
+```
+git clone <povezava-do-repozitorija>
+cd labirint
+# odpri index.html v brskalniku
+```
+
 ## Upravljanje
 
 | Tipka / gumb | Opis |
 | --- | --- |
 | Puščice ali W, A, S, D | Premik objekta |
+| Oblika | Izbira oblike labirinta (labirint se takoj ustvari na novo) |
 | Nov labirint | Ustvari nov labirint z izbrano širino in višino |
 | Reši | Samodejno poišče pot do cilja |
 | Ponastavi | Vrne objekt na začetek in izbriše pot |
