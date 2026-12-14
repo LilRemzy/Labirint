@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Labirint</title>
-  <link rel="icon" type="images/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,17 +23,20 @@
     <span id="oznakaVisina">Višina:</span> <input type="number" id="visina" min="5" max="80" value="30">
     <button id="gumbNov">Nov labirint</button>
     <button id="gumbResi">Reši</button>
+    <button id="gumbIgra">Igra</button>
     <button id="gumbPonastavi">Ponastavi</button>
     Hitrost: <input type="range" id="hitrost" min="1" max="100" value="40">
   </div>
 
-  <div id="okvir">
-    <canvas id="platno"></canvas>
-    <div id="cilj-sporocilo"></div>
+  <div id="prostor">
+    <div id="okvir">
+      <canvas id="platno"></canvas>
+      <div id="cilj-sporocilo"></div>
+    </div>
   </div>
 
   <p id="podatki"></p>
-  <p class="navodilo">Premikanje: puščice ali W, A, S, D. Če greš nazaj, se pot izbriše.</p>
+  <p class="navodilo">Premikanje: puščice ali W, A, S, D. Če greš nazaj, se pot izbriše.<br>Igra: pobiraj kovance, beži pred vijoličnimi duhci in pridi do zelenega cilja.</p>
 
   <script src="script.js"></script>
 </body>
